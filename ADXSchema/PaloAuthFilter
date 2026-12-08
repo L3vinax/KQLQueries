@@ -1,0 +1,59 @@
+.create-or-alter function with (folder = "Transforms", docstring = "Parses native PAN-OS AUTH syslog into PanAuthentication")
+Transform_PanAuthentication(BackfillFrom:datetime = datetime(null), BackfillTo:datetime = datetime(null)) {
+    paloTraffic
+    | where (isnull(BackfillFrom) or ingestion_time() >= BackfillFrom)
+        and (isnull(BackfillTo)   or ingestion_time() <  BackfillTo)
+    | where tostring(RawData) has ",AUTH,"
+    | extend Raw = tostring(RawData)
+    | extend Payload = trim_end(@"[\r\n\s]+", extract(@"(\d+,\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2},.*)", 1, Raw))
+    | extend f = parse_csv(Payload)
+    | where tostring(f[3]) == "AUTH"
+    | project
+        IngestionTime              = coalesce(todatetime(IngestionTime), ingestion_time()),
+        RawData                    = Raw,
+        ReceiveTime                = PanTime(tostring(f[1])),
+        SerialNumber               = tostring(f[2]),
+        Type                       = tostring(f[3]),
+        ThreatContentType          = tostring(f[4]),
+        GeneratedTime              = PanTime(tostring(f[6])),
+        VirtualSystem              = tostring(f[7]),
+        SourceIP                   = tostring(f[8]),
+        User                       = tostring(f[9]),
+        NormalizeUser              = tostring(f[10]),
+        Object                     = tostring(f[11]),
+        AuthenticationPolicy       = tostring(f[12]),
+        RepeatCount                = toint(f[13]),
+        AuthenticationID           = tostring(f[14]),
+        Vendor                     = tostring(f[15]),
+        LogAction                  = tostring(f[16]),
+        ServerProfile              = tostring(f[17]),
+        Description                = tostring(f[18]),
+        ClientType                 = tostring(f[19]),
+        EventType                  = tostring(f[20]),
+        FactorNumber               = toint(f[21]),
+        SequenceNumber             = tolong(f[22]),
+        ActionFlags                = tostring(f[23]),
+        DeviceGroupHierarchyLevel1 = tostring(f[24]),
+        DeviceGroupHierarchyLevel2 = tostring(f[25]),
+        DeviceGroupHierarchyLevel3 = tostring(f[26]),
+        DeviceGroupHierarchyLevel4 = tostring(f[27]),
+        VirtualSystemName          = tostring(f[28]),
+        DeviceName                 = tostring(f[29]),
+        VirtualSystemID            = tostring(f[30]),
+        AuthenticationProtocol     = tostring(f[31]),
+        RuleUUID                   = tostring(f[32]),
+        HighResolutionTimestamp    = todatetime(f[33]),
+        SourceDeviceCategory       = tostring(f[34]),
+        SourceDeviceProfile        = tostring(f[35]),
+        SourceDeviceModel          = tostring(f[36]),
+        SourceDeviceVendor         = tostring(f[37]),
+        SourceDeviceOSFamily       = tostring(f[38]),
+        SourceDeviceOSVersion      = tostring(f[39]),
+        SourceHostname             = tostring(f[40]),
+        SourceMACAddress           = tostring(f[41]),
+        Region                     = tostring(f[42]),
+        // f[43] = FUTURE_USE
+        UserAgent                  = tostring(f[44]),
+        SessionID                  = tolong(f[45]),
+        ClusterName                = tostring(f[46])
+}
