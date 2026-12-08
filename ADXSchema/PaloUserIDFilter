@@ -1,0 +1,50 @@
+.create-or-alter function with (folder = "Transforms", docstring = "Parses native PAN-OS USERID syslog into PanUserId")
+Transform_PanUserId(BackfillFrom:datetime = datetime(null), BackfillTo:datetime = datetime(null)) {
+    paloTraffic
+    | where (isnull(BackfillFrom) or ingestion_time() >= BackfillFrom)
+        and (isnull(BackfillTo)   or ingestion_time() <  BackfillTo)
+    | where tostring(RawData) has ",USERID,"
+    | extend Raw = tostring(RawData)
+    | extend Payload = trim_end(@"[\r\n\s]+", extract(@"(\d+,\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2},.*)", 1, Raw))
+    | extend f = parse_csv(Payload)
+    | where tostring(f[3]) == "USERID"
+    | project
+        IngestionTime              = coalesce(todatetime(IngestionTime), ingestion_time()),
+        RawData                    = Raw,
+        ReceiveTime                = PanTime(tostring(f[1])),
+        SerialNumber               = tostring(f[2]),
+        Type                       = tostring(f[3]),
+        ThreatContentType          = tostring(f[4]),          // login / logout / register-tag / unregister-tag
+        GeneratedTime              = PanTime(tostring(f[6])),
+        VirtualSystem              = tostring(f[7]),
+        SourceIP                   = tostring(f[8]),
+        User                       = tostring(f[9]),
+        DataSourceName             = tostring(f[10]),
+        EventID                    = tostring(f[11]),
+        RepeatCount                = toint(f[12]),
+        TimeoutThreshold           = toint(f[13]),
+        SourcePort                 = toint(f[14]),
+        DestinationPort            = toint(f[15]),
+        DataSource                 = tostring(f[16]),
+        DataSourceType             = tostring(f[17]),
+        SequenceNumber             = tolong(f[18]),
+        ActionFlags                = tostring(f[19]),
+        DeviceGroupHierarchyLevel1 = tostring(f[20]),
+        DeviceGroupHierarchyLevel2 = tostring(f[21]),
+        DeviceGroupHierarchyLevel3 = tostring(f[22]),
+        DeviceGroupHierarchyLevel4 = tostring(f[23]),
+        VirtualSystemName          = tostring(f[24]),
+        DeviceName                 = tostring(f[25]),
+        VirtualSystemID            = tostring(f[26]),
+        FactorType                 = tostring(f[27]),
+        FactorCompletionTime       = PanTime(tostring(f[28])),
+        FactorNumber               = toint(f[29]),
+        // f[30], f[31] = FUTURE_USE
+        UserGroupFlags             = tostring(f[32]),
+        UserBySource               = tostring(f[33]),
+        TagName                    = tostring(f[34]),
+        HighResolutionTimestamp    = todatetime(f[35]),
+        OriginDataSource           = tostring(f[36]),
+        // f[37] = FUTURE_USE
+        ClusterName                = tostring(f[38])
+}
